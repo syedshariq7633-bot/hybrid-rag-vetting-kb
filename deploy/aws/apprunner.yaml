@@ -1,0 +1,24 @@
+version: 1.0
+runtime: python311
+build:
+  commands:
+    build:
+      - python -m pip install --upgrade pip
+      - python -m pip install ".[prod]"
+run:
+  runtime-version: 3.11
+  command: gunicorn hybrid_rag_kb.api.app:app --worker-class uvicorn.workers.UvicornWorker --workers 2 --bind 0.0.0.0:8080 --timeout 120
+  network:
+    port: 8080
+    env: PORT
+  env:
+    - name: RAG_APP_ENV
+      value: production
+    - name: RAG_STORE_BACKEND
+      value: pgvector
+    - name: RAG_SEED_ON_STARTUP
+      value: "true"
+    - name: RAG_EMBEDDING_PROVIDER
+      value: deterministic
+    - name: RAG_LLM_PROVIDER
+      value: deterministic

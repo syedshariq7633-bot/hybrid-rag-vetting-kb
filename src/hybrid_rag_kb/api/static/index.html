@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hybrid RAG Knowledge Base — Candidate & Rubric Explorer</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #818cf8;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --radius: 12px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #172554 0%, var(--bg) 45%);
+      color: var(--text);
+      font-family: var(--font);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(11, 17, 32, 0.88);
+      backdrop-filter: blur(10px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .container { max-width: 1200px; margin: 0 auto; padding: 18px 20px; }
+    .header-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+    .brand h1 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); }
+    .kpi-strip { display: flex; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .pill strong { color: var(--text); font-family: var(--mono); }
+    .pill.ok strong { color: var(--green); }
+    nav.tabs {
+      display: flex; gap: 8px; margin: 18px 0; border-bottom: 1px solid var(--border); padding-bottom: 10px;
+    }
+    .tab-btn {
+      background: transparent; color: var(--muted); border: 1px solid transparent;
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem;
+    }
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14); color: var(--accent); border-color: rgba(56, 189, 248, 0.35);
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: rgba(17, 24, 39, 0.9);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    input, select, textarea {
+      width: 100%; background: #0f172a; border: 1px solid var(--border); color: var(--text);
+      border-radius: 8px; padding: 9px 11px; font-family: inherit; font-size: 0.9rem;
+    }
+    textarea { min-height: 92px; resize: vertical; font-family: var(--mono); font-size: 0.84rem; }
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #4f46e5);
+      color: #fff; border: none; border-radius: 8px; padding: 10px 18px;
+      font-weight: 600; cursor: pointer; font-size: 0.9rem;
+    }
+    button.primary:hover { filter: brightness(1.1); }
+    button.secondary {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 14px; font-size: 0.82rem; cursor: pointer;
+    }
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 6px; font-size: 0.74rem;
+      font-weight: 700; font-family: var(--mono); text-transform: uppercase;
+    }
+    .badge.strong_hire, .badge.meets_bar, .badge.verified { background: rgba(34,197,94,0.16); color: #4ade80; }
+    .badge.hire, .badge.partially_meets { background: rgba(56,189,248,0.16); color: #38bdf8; }
+    .badge.borderline { background: rgba(245,158,11,0.16); color: #fbbf24; }
+    .badge.no_hire, .badge.below_bar { background: rgba(239,68,68,0.18); color: #f87171; }
+    .badge.rubric { background: rgba(129,140,248,0.18); color: #a5b4fc; }
+    .badge.transcript { background: rgba(56,189,248,0.18); color: #7dd3fc; }
+    .badge.evaluation_note { background: rgba(245,158,11,0.18); color: #fcd34d; }
+    .citation-card {
+      background: #0f172a; border: 1px solid var(--border); border-left: 3px solid var(--accent);
+      border-radius: 8px; padding: 12px; margin-top: 10px; cursor: pointer;
+    }
+    .citation-card:hover { border-color: var(--accent); }
+    .quote {
+      font-family: var(--mono); font-size: 0.82rem; color: #cbd5e1;
+      background: rgba(30,41,59,0.7); padding: 8px 10px; border-radius: 6px; margin-top: 6px;
+    }
+    .score-bars { display: flex; gap: 14px; flex-wrap: wrap; margin-top: 8px; font-size: 0.78rem; font-family: var(--mono); }
+    .table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 0.86rem; }
+    .table th, .table td { border-bottom: 1px solid var(--border); padding: 9px 8px; text-align: left; vertical-align: top; }
+    .table th { color: var(--muted); font-size: 0.76rem; text-transform: uppercase; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: none;
+      align-items: center; justify-content: center; z-index: 50; padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      max-width: 760px; width: 100%; max-height: 85vh; overflow: auto; padding: 20px;
+    }
+    pre {
+      white-space: pre-wrap; word-break: break-word; background: #0f172a;
+      padding: 12px; border-radius: 8px; border: 1px solid var(--border); font-family: var(--mono); font-size: 0.82rem;
+    }
+    .muted { color: var(--muted); font-size: 0.84rem; }
+    a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container header-row">
+      <div class="brand">
+        <h1>Hybrid RAG Knowledge Base — Candidate &amp; Rubric Explorer</h1>
+        <p>LangChain + PostgreSQL / pgvector (HNSW + GIN FTS + RRF) · Verbatim Citation Verification · <a href="/docs" target="_blank">OpenAPI /docs</a></p>
+      </div>
+      <div class="kpi-strip" id="healthKpis">
+        <span class="pill">Loading corpus...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs">
+      <button class="tab-btn active" onclick="switchTab('vetting', this)">1. Cited Vetting Decision</button>
+      <button class="tab-btn" onclick="switchTab('search', this)">2. Hybrid Search Lab (RRF)</button>
+      <button class="tab-btn" onclick="switchTab('ingest', this)">3. Ingest Artifact</button>
+    </nav>
+
+    <!-- TAB 1: VETTING DECISION -->
+    <section id="tab-vetting" class="panel active">
+      <div class="card">
+        <div class="grid-4">
+          <div>
+            <label>Candidate ID</label>
+            <select id="vCandidate">
+              <option value="CAND-101">CAND-101 — Elena Vance (Applied AI)</option>
+              <option value="CAND-102">CAND-102 — Marcus Chen (Applied AI)</option>
+              <option value="CAND-103">CAND-103 — Jordan Blake (Red Flag)</option>
+              <option value="CAND-201">CAND-201 — Priya Nair (Backend)</option>
+              <option value="">All / Rubric-Only Query</option>
+            </select>
+          </div>
+          <div>
+            <label>Domain Track</label>
+            <select id="vTrack">
+              <option value="applied_ai">Applied AI</option>
+              <option value="backend_distributed">Backend Distributed</option>
+              <option value="">Any Track</option>
+            </select>
+          </div>
+          <div>
+            <label>Seniority Bar</label>
+            <select id="vSeniority">
+              <option value="">Any Seniority</option>
+              <option value="staff">Staff</option>
+              <option value="senior">Senior</option>
+              <option value="mid">Mid</option>
+            </select>
+          </div>
+          <div>
+            <label>Hybrid Weight (alpha)</label>
+            <input id="vAlpha" type="number" step="0.05" min="0" max="1" value="0.55" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Vetting Question</label>
+          <input id="vQuestion" value="Does this candidate meet the Staff Applied AI bar for hybrid pgvector retrieval, citation verification, and prompt-injection guardrails?" />
+        </div>
+        <div style="margin-top:14px; display:flex; gap:10px; align-items:center;">
+          <button class="primary" onclick="runVettingQuery()">Run Cited Vetting Decision</button>
+          <span class="muted" id="vStatus"></span>
+        </div>
+      </div>
+      <div id="vettingOutput"></div>
+    </section>
+
+    <!-- TAB 2: HYBRID SEARCH LAB -->
+    <section id="tab-search" class="panel">
+      <div class="card">
+        <div class="grid-4">
+          <div>
+            <label>Retrieval Mode</label>
+            <select id="sMode">
+              <option value="hybrid">Hybrid (Vector + Keyword RRF)</option>
+              <option value="vector">Vector Only (Cosine)</option>
+              <option value="keyword">Keyword Only (BM25 / FTS)</option>
+            </select>
+          </div>
+          <div>
+            <label>Artifact Type Filter</label>
+            <select id="sDocType">
+              <option value="">All Types</option>
+              <option value="rubric">Rubrics Only</option>
+              <option value="transcript">Transcripts Only</option>
+              <option value="evaluation_note">Eval Notes Only</option>
+            </select>
+          </div>
+          <div>
+            <label>Domain Track Filter</label>
+            <select id="sTrack">
+              <option value="">All Tracks</option>
+              <option value="applied_ai">Applied AI</option>
+              <option value="backend_distributed">Backend Distributed</option>
+            </select>
+          </div>
+          <div>
+            <label>Clause / Candidate Filter</label>
+            <input id="sClause" placeholder="e.g. RUB-AI-1.1 or leave blank" />
+          </div>
+        </div>
+        <div style="margin-top:12px; display:grid; grid-template-columns: 1fr 120px; gap: 12px;">
+          <div>
+            <label>Search Query</label>
+            <input id="sQuery" value="RUB-AI-1.2 verbatim citation verification anti-hallucination" />
+          </div>
+          <div>
+            <label>Top K</label>
+            <input id="sTopK" type="number" min="1" max="20" value="6" />
+          </div>
+        </div>
+        <div style="margin-top:14px; display:flex; gap:10px; align-items:center;">
+          <button class="primary" onclick="runHybridSearch()">Execute Retrieval</button>
+          <span class="muted" id="sStatus"></span>
+        </div>
+      </div>
+      <div id="searchOutput"></div>
+    </section>
+
+    <!-- TAB 3: INGEST ARTIFACT -->
+    <section id="tab-ingest" class="panel">
+      <div class="card">
+        <div class="grid-4">
+          <div>
+            <label>Title</label>
+            <input id="iTitle" value="Custom Technical Transcript — Alex Rivera (CAND-305)" />
+          </div>
+          <div>
+            <label>Artifact Type</label>
+            <select id="iDocType">
+              <option value="transcript">Transcript</option>
+              <option value="rubric">Rubric</option>
+              <option value="evaluation_note">Evaluation Note</option>
+            </select>
+          </div>
+          <div>
+            <label>Domain Track</label>
+            <select id="iTrack">
+              <option value="applied_ai">Applied AI</option>
+              <option value="backend_distributed">Backend Distributed</option>
+              <option value="ml_systems">ML Systems</option>
+            </select>
+          </div>
+          <div>
+            <label>Candidate ID (optional)</label>
+            <input id="iCandId" value="CAND-305" />
+          </div>
+        </div>
+        <div style="margin-top:12px;">
+          <label>Structured Content (Markdown clauses `## [RUB-...]` or `[MM:SS] [Q1] Candidate:`)</label>
+          <textarea id="iContent">[01:10] [Q1] Interviewer: How did you tune pgvector hybrid search?
+[01:25] [Q1] Candidate: We combined HNSW cosine distance with PostgreSQL tsvector GIN full-text ranking via Reciprocal Rank Fusion (k=60), cutting p95 latency to 95ms and enforcing 100% verbatim citation verification.</textarea>
+        </div>
+        <div style="margin-top:14px; display:flex; gap:10px; align-items:center;">
+          <button class="primary" onclick="runIngest()">Chunk, Embed &amp; Index Document</button>
+          <span class="muted" id="iStatus"></span>
+        </div>
+      </div>
+      <div id="ingestOutput"></div>
+    </section>
+  </main>
+
+  <div class="modal-backdrop" id="citationModal" onclick="if(event.target===this) closeModal()">
+    <div class="modal">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="modalTitle" style="margin:0;">Citation Provenance Inspector</h3>
+        <button class="secondary" onclick="closeModal()">Close</button>
+      </div>
+      <div id="modalBody" style="margin-top:12px;"></div>
+    </div>
+  </div>
+
+  <script>
+    function switchTab(name, btn) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/health');
+        const d = await res.json();
+        document.getElementById('healthKpis').innerHTML = `
+          <span class="pill ok">Backend: <strong>${d.backend}</strong></span>
+          <span class="pill">Docs: <strong>${d.documents_indexed}</strong></span>
+          <span class="pill">Chunks: <strong>${d.chunks_indexed}</strong></span>
+          <span class="pill">Embeddings: <strong>${d.embedding_provider}</strong></span>
+        `;
+      } catch (e) {
+        document.getElementById('healthKpis').innerHTML = '<span class="pill">Offline</span>';
+      }
+    }
+
+    async function inspectCitation(citationId) {
+      const res = await fetch('/v1/citations/' + encodeURIComponent(citationId));
+      if (!res.ok) return;
+      const d = await res.json();
+      document.getElementById('modalTitle').textContent = `Citation ${d.citation_id} (${d.doc_type})`;
+      document.getElementById('modalBody').innerHTML = `
+        <p class="muted"><strong>Document:</strong> ${d.document_title} (<code>${d.document_id}</code>)<br/>
+        <strong>Locator:</strong> ${d.source_locator} · Offsets <code>[${d.char_start}:${d.char_end}]</code></p>
+        <label>Verbatim Indexed Chunk</label>
+        <pre>${escapeHtml(d.verbatim_text)}</pre>
+        <label>Surrounding Source Context</label>
+        <pre>${escapeHtml(d.surrounding_context)}</pre>
+      `;
+      document.getElementById('citationModal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('citationModal').classList.remove('open');
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    async function runVettingQuery() {
+      const status = document.getElementById('vStatus');
+      status.textContent = 'Running hybrid retrieval & citation verification...';
+      const body = {
+        question: document.getElementById('vQuestion').value,
+        candidate_id: document.getElementById('vCandidate').value || null,
+        domain_track: document.getElementById('vTrack').value || null,
+        seniority: document.getElementById('vSeniority').value || null,
+        alpha: parseFloat(document.getElementById('vAlpha').value || '0.55'),
+        top_k: 8,
+        include_eval_notes: true
+      };
+      const res = await fetch('/v1/vetting/query', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+      });
+      const d = await res.json();
+      status.textContent = `Completed in ${d.telemetry.total_ms}ms (audit passed: ${d.citation_audit.passed})`;
+      const dec = d.decision;
+      const audit = d.citation_audit;
+      document.getElementById('vettingOutput').innerHTML = `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center;">
+            <div>
+              <span class="badge ${dec.verdict}">${dec.verdict.replace('_', ' ')}</span>
+              <span class="badge verified">Score: ${dec.overall_score}/5.0</span>
+              <span class="badge ${audit.passed ? 'verified' : 'no_hire'}">Citation Audit: ${Math.round(audit.verbatim_verification_rate*100)}% Verbatim (${audit.verified_citations}/${audit.total_citations})</span>
+            </div>
+            <span class="muted">Query ID: <code>${d.query_id}</code> · ${d.telemetry.total_ms}ms</span>
+          </div>
+          <p style="margin-top:12px;">${escapeHtml(dec.executive_summary)}</p>
+          <div class="grid-2">
+            <div>
+              <label>Key Strengths</label>
+              <ul>${dec.key_strengths.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+            </div>
+            <div>
+              <label>Identified Risks &amp; Follow-Ups</label>
+              <ul>${dec.identified_risks.map(x => `<li>${escapeHtml(x)}</li>`).join('')}</ul>
+            </div>
+          </div>
+          <label style="margin-top:10px;">Rubric Clause Compliance Matrix</label>
+          <table class="table">
+            <thead><tr><th>Clause</th><th>Status</th><th>Score</th><th>Citations</th><th>Rationale</th></tr></thead>
+            <tbody>
+              ${dec.clause_assessments.map(ca => `
+                <tr>
+                  <td><code>${escapeHtml(ca.rubric_clause_id)}</code></td>
+                  <td><span class="badge ${ca.status}">${ca.status.replace('_',' ')}</span></td>
+                  <td><strong>${ca.score}</strong></td>
+                  <td><code>${ca.evidence_citations.join(' ')}</code></td>
+                  <td>${escapeHtml(ca.rationale)}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 6px;">Verified Citation Links (Click any card to inspect exact source offsets)</h3>
+          ${d.citations.map(c => `
+            <div class="citation-card" onclick="inspectCitation('${escapeHtml(c.citation_id)}')">
+              <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                <div><strong>${c.marker}</strong> <code>${escapeHtml(c.citation_id)}</code> <span class="badge ${c.doc_type}">${c.doc_type}</span></div>
+                <span class="muted">${escapeHtml(c.source_locator)} · [${c.char_start}:${c.char_end}]</span>
+              </div>
+              <div class="quote">"${escapeHtml(c.verbatim_quote)}"</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    async function runHybridSearch() {
+      const status = document.getElementById('sStatus');
+      status.textContent = 'Searching...';
+      const docType = document.getElementById('sDocType').value;
+      const track = document.getElementById('sTrack').value;
+      const clause = document.getElementById('sClause').value.trim();
+      const body = {
+        query: document.getElementById('sQuery').value,
+        mode: document.getElementById('sMode').value,
+        top_k: parseInt(document.getElementById('sTopK').value || '6', 10),
+        alpha: 0.55,
+        filters: {
+          doc_types: docType ? [docType] : null,
+          domain_track: track || null,
+          rubric_clause_id: clause || null
+        }
+      };
+      const res = await fetch('/v1/search/hybrid', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+      });
+      const d = await res.json();
+      status.textContent = `${d.total_hits} hits in ${d.latency_ms}ms (${d.mode} on ${d.backend})`;
+      document.getElementById('searchOutput').innerHTML = d.hits.map(h => `
+        <div class="card" style="cursor:pointer;" onclick="inspectCitation('${escapeHtml(h.citation_id)}')">
+          <div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+            <div><strong>#${h.rank}</strong> <code>${escapeHtml(h.citation_id)}</code> <span class="badge ${h.doc_type}">${h.doc_type}</span> <strong>${escapeHtml(h.source_locator)}</strong></div>
+            <span class="muted">${escapeHtml(h.domain_track)} · ${escapeHtml(h.seniority)}</span>
+          </div>
+          <div class="score-bars">
+            <span>RRF: <strong>${h.rrf_score}</strong></span>
+            <span>Vector: <strong>${h.vector_score}</strong> (#${h.vector_rank ?? '-'})</span>
+            <span>Keyword: <strong>${h.keyword_score}</strong> (#${h.keyword_rank ?? '-'})</span>
+            <span>Matched: <code>${h.matched_terms.join(', ') || 'semantic'}</code></span>
+          </div>
+          <div class="quote">${escapeHtml(h.verbatim_excerpt)}</div>
+        </div>
+      `).join('') || '<div class="card">No matching chunks found.</div>';
+    }
+
+    async function runIngest() {
+      const status = document.getElementById('iStatus');
+      status.textContent = 'Indexing...';
+      const body = {
+        title: document.getElementById('iTitle').value,
+        doc_type: document.getElementById('iDocType').value,
+        domain_track: document.getElementById('iTrack').value,
+        seniority: 'senior',
+        candidate_id: document.getElementById('iCandId').value || null,
+        content: document.getElementById('iContent').value,
+        tags: ['custom-ingest', 'hybrid-rag']
+      };
+      const res = await fetch('/v1/documents/ingest', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+      });
+      const d = await res.json();
+      status.textContent = `Indexed ${d.chunks_indexed} chunk(s) in ${d.latency_ms}ms`;
+      document.getElementById('ingestOutput').innerHTML = `<div class="card"><pre>${escapeHtml(JSON.stringify(d, null, 2))}</pre></div>`;
+      loadHealth();
+    }
+
+    loadHealth();
+    runVettingQuery();
+  </script>
+</body>
+</html>

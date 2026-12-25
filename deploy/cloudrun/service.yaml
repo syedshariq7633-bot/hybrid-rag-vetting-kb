@@ -1,0 +1,54 @@
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: hybrid-rag-vetting-kb
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "1"
+        autoscaling.knative.dev/maxScale: "20"
+        run.googleapis.com/startup-cpu-boost: "true"
+        run.googleapis.com/cloudsql-instances: "YOUR_PROJECT_ID:us-central1:vetting-pgvector-db"
+    spec:
+      containerConcurrency: 40
+      timeoutSeconds: 120
+      containers:
+        - image: us-central1-docker.pkg.dev/YOUR_PROJECT_ID/vetting-platform/hybrid-rag-vetting-kb:latest
+          ports:
+            - containerPort: 8080
+          resources:
+            limits:
+              cpu: "2"
+              memory: 1Gi
+          env:
+            - name: RAG_APP_ENV
+              value: production
+            - name: RAG_STORE_BACKEND
+              value: pgvector
+            - name: RAG_SEED_ON_STARTUP
+              value: "true"
+            - name: RAG_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: vetting-kb-db-url
+                  key: latest
+            - name: RAG_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: vetting-kb-api-key
+                  key: latest
+          startupProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 12
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            periodSeconds: 30

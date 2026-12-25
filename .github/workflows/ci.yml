@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint-and-test:
+    name: Lint, Unit, Integration & Golden Eval (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+
+      - name: Install package and dev dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+
+      - name: Ruff lint check
+        run: ruff check src tests
+
+      - name: Ruff format check
+        run: ruff format --check src tests
+
+      - name: Run unit and integration tests
+        run: pytest -m "unit or integration"
+
+      - name: Run golden retrieval & citation evaluation suite
+        run: pytest -m eval
+
+      - name: Generate evaluation benchmark report
+        if: matrix.python-version == '3.12'
+        run: python -m hybrid_rag_kb.evals.runner --output-dir evals/reports
+
+      - name: Upload evaluation report artifact
+        if: matrix.python-version == '3.12'
+        uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-rag-eval-report
+          path: evals/reports/
+
+  pgvector-integration:
+    name: Live PostgreSQL 16 + pgvector Integration
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: vetting_kb
+          POSTGRES_USER: vetting
+          POSTGRES_PASSWORD: vetting_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install package with pgvector extras
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[pgvector,dev]"
+
+      - name: Smoke-test live PGVectorHybridStore end-to-end
+        env:
+          RAG_STORE_BACKEND: pgvector
+          RAG_DATABASE_URL: postgresql://vetting:vetting_ci_password@localhost:5432/vetting_kb
+        run: |
+          python -c "
+          from fastapi.testclient import TestClient
+          from hybrid_rag_kb.api.app import create_app
+          from hybrid_rag_kb.config import Settings
+          app = create_app(Settings())
+          with TestClient(app) as client:
+              h = client.get('/health').json()
+              assert h['backend'] == 'pgvector' and h['chunks_indexed'] >= 20, h
+              r = client.post('/v1/vetting/query', json={'question': 'Evaluate CAND-101 on RUB-AI-1.2 citation verification', 'candidate_id': 'CAND-101', 'domain_track': 'applied_ai'}).json()
+              assert r['decision']['verdict'] == 'strong_hire', r
+              assert r['citation_audit']['passed'] is True, r
+              print('Live pgvector E2E check PASSED:', h, r['decision']['verdict'])
+          "

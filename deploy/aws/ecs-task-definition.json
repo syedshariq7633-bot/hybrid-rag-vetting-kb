@@ -1,0 +1,58 @@
+{
+  "family": "hybrid-rag-vetting-kb",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048",
+  "executionRoleArn": "arn:aws:iam::ACCOUNT_ID:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::ACCOUNT_ID:role/vettingKbTaskRole",
+  "containerDefinitions": [
+    {
+      "name": "hybrid-rag-vetting-kb",
+      "image": "ACCOUNT_ID.dkr.ecr.us-east-1.amazonaws.com/hybrid-rag-vetting-kb:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        { "name": "PORT", "value": "8080" },
+        { "name": "RAG_APP_ENV", "value": "production" },
+        { "name": "RAG_STORE_BACKEND", "value": "pgvector" },
+        { "name": "RAG_SEED_ON_STARTUP", "value": "true" },
+        { "name": "RAG_EMBEDDING_PROVIDER", "value": "deterministic" },
+        { "name": "RAG_LLM_PROVIDER", "value": "deterministic" }
+      ],
+      "secrets": [
+        {
+          "name": "RAG_DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:vetting-kb/database-url"
+        },
+        {
+          "name": "RAG_API_KEY",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:ACCOUNT_ID:secret:vetting-kb/api-key"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')\" || exit 1"
+        ],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 15
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/hybrid-rag-vetting-kb",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "api"
+        }
+      }
+    }
+  ]
+}

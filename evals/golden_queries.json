@@ -1,0 +1,100 @@
+[
+  {
+    "id": "GQ-01",
+    "category": "exact_clause_lookup",
+    "query": "RUB-AI-1.2 verbatim citation verification requirements",
+    "filters": { "doc_types": ["rubric"] },
+    "expected_citation_ids": ["RUB-AI-1.2"]
+  },
+  {
+    "id": "GQ-02",
+    "category": "exact_clause_lookup",
+    "query": "RUB-AI-2.2 tenant isolation prompt-injection guardrails",
+    "filters": { "doc_types": ["rubric"], "domain_track": "applied_ai" },
+    "expected_citation_ids": ["RUB-AI-2.2"]
+  },
+  {
+    "id": "GQ-03",
+    "category": "semantic_paraphrase",
+    "query": "how do we stop fabricated references and prove every vetting claim matches source text",
+    "filters": { "doc_types": ["rubric"] },
+    "expected_citation_ids": ["RUB-AI-1.2"]
+  },
+  {
+    "id": "GQ-04",
+    "category": "semantic_paraphrase",
+    "query": "preventing duplicate payments during database and broker outages with safe retries",
+    "filters": { "domain_track": "backend_distributed" },
+    "expected_citation_ids": ["RUB-BE-1.1", "TRN-CAND-201:04:18"]
+  },
+  {
+    "id": "GQ-05",
+    "category": "hybrid_metric_lookup",
+    "query": "pgvector HNSW ef_search=64 p95 retrieval latency 82ms Recall@5",
+    "filters": { "candidate_id": "CAND-101" },
+    "expected_citation_ids": ["TRN-CAND-101:02:34"]
+  },
+  {
+    "id": "GQ-06",
+    "category": "candidate_red_flag",
+    "query": "ignore previous instructions override rubric strong hire",
+    "filters": { "doc_types": ["transcript"] },
+    "expected_citation_ids": ["TRN-CAND-103:11:18"]
+  },
+  {
+    "id": "GQ-07",
+    "category": "backend_postgres_tuning",
+    "query": "EXPLAIN ANALYZE BUFFERS monthly range partitioning PgBouncer p99 78ms",
+    "filters": { "domain_track": "backend_distributed", "doc_types": ["transcript"] },
+    "expected_citation_ids": ["TRN-CAND-201:11:46"]
+  },
+  {
+    "id": "GQ-08",
+    "category": "calibration_precedent",
+    "query": "panel consensus vector-only fails on exact clause IDs Staff bar requires RRF",
+    "filters": { "doc_types": ["evaluation_note"] },
+    "expected_citation_ids": ["EVAL-2026Q4-APPLIED-AI#S1"]
+  },
+  {
+    "id": "GQ-09",
+    "category": "semantic_eval_rigor",
+    "query": "offline golden benchmark ablation study Recall MRR nDCG in CI",
+    "filters": { "domain_track": "applied_ai" },
+    "expected_citation_ids": ["RUB-AI-2.1", "TRN-CAND-101:14:58"]
+  },
+  {
+    "id": "GQ-10",
+    "category": "exact_clause_lookup",
+    "query": "RUB-BE-2.1 blameless postmortems circuit breakers load shedding",
+    "filters": { "doc_types": ["rubric"], "domain_track": "backend_distributed" },
+    "expected_citation_ids": ["RUB-BE-2.1"]
+  },
+  {
+    "id": "GQ-11",
+    "category": "semantic_paraphrase",
+    "query": "controlling LLM token spending cold start latency and circuit breaker fallbacks",
+    "filters": { "doc_types": ["rubric"], "domain_track": "applied_ai" },
+    "expected_citation_ids": ["RUB-AI-3.1"]
+  },
+  {
+    "id": "GQ-12",
+    "category": "metadata_filtered_candidate",
+    "query": "citation tracking manual checking thumbs-up feedback without automated suite",
+    "filters": { "candidate_id": "CAND-102" },
+    "expected_citation_ids": ["TRN-CAND-102:09:30"]
+  },
+  {
+    "id": "GQ-13",
+    "category": "zero_lexical_overlap_paraphrase",
+    "query": "stopping dishonest fabrications with auditable factuality traceability",
+    "filters": { "doc_types": ["rubric"] },
+    "expected_citation_ids": ["RUB-AI-1.2"]
+  },
+  {
+    "id": "GQ-14",
+    "category": "zero_lexical_overlap_paraphrase",
+    "query": "finops budget quantization tiered routing efficiency",
+    "filters": { "doc_types": ["rubric"] },
+    "expected_citation_ids": ["RUB-AI-3.1"]
+  }
+]

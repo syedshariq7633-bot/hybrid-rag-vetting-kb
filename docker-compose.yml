@@ -1,0 +1,45 @@
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: vetting-kb-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vetting_kb
+      POSTGRES_USER: vetting
+      POSTGRES_PASSWORD: vetting_local_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgvector_data:/var/lib/postgresql/data
+      - ./sql/001_init_pgvector.sql:/docker-entrypoint-initdb.d/001_init_pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vetting -d vetting_kb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vetting-kb-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PORT: "8080"
+      RAG_APP_ENV: development
+      RAG_STORE_BACKEND: pgvector
+      RAG_DATABASE_URL: postgresql://vetting:vetting_local_password@postgres:5432/vetting_kb
+      RAG_EMBEDDING_PROVIDER: ${RAG_EMBEDDING_PROVIDER:-deterministic}
+      RAG_EMBEDDING_DIM: ${RAG_EMBEDDING_DIM:-384}
+      RAG_LLM_PROVIDER: ${RAG_LLM_PROVIDER:-deterministic}
+      RAG_SEED_ON_STARTUP: "true"
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgvector_data:
